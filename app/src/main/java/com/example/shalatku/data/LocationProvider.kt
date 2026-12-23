@@ -12,6 +12,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import com.google.android.gms.location.LocationServices
 import java.util.Locale
+import android.location.Geocoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import com.google.android.gms.location.Priority
 
 // Seam for testability: ShalatkuViewModel depends on this interface, not the concrete
 // Play-Services-backed class, so unit tests can substitute a plain in-memory fake.
@@ -64,22 +70,33 @@ class LocationProvider(private val context: Context) : LocationSource {
      *
      * @return a (latitude, longitude) pair, or null on failure/no fix.
      */
-    override suspend fun getLastLocation(): Pair<Double, Double>? {
-        // TODO(Exam Task 4): replace this stub with a real fused-location-provider
-        // fetch (see the class doc comment above for the APIs you'll need).
-        return FALLBACK_LOCATION
-    }
+    override suspend fun getLastLocation(): Pair<Double, Double>?  =
+        suspendCancellableCoroutine {
+            // TODO(Exam Task 4): replace this stub with a real fused-location-provider
+            // fetch (see the class doc comment above for the APIs you'll need).
+                cont -> LocationServices.getFusedLocationProviderClient(context)
+            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { loc -> cont.resume(loc?.let { it.latitude to it.longitude }) }
+            .addOnFailureListener { cont.resume(null) }
+        }
 
     /**
      * TODO(Exam Task 4): implement reverse geocoding.
      * Currently always returns a formatted lat/lon string instead of a real
      * place name, no matter what coordinates are passed in.
      */
-    override suspend fun getLocationName(lat: Double, lon: Double): String {
-        // TODO(Exam Task 4): replace this stub with a real android.location.Geocoder
-        // lookup (see the class doc comment above).
-        return String.format(Locale.US, "%.3f, %.3f", lat, lon)
-    }
+    override suspend fun getLocationName(lat: Double, lon: Double): String =
+        withContext(Dispatchers.IO) {
+            // TODO(Exam Task 4): replace this stub with a real android.location.Geocoder
+            // lookup (see the class doc comment above).
+            val coords = String.format(Locale.US, "%.3f, %.3f", lat, lon)
+            runCatching {
+                @Suppress("DEPRECATION")
+                val address = Geocoder(context, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
+                val city = address?.locality ?: address?.subAdminArea ?: address?.adminArea
+                listOfNotNull(city, address?.countryName).joinToString(", ").ifEmpty { coords }
+            }.getOrDefault(coords)
+        }
 
     companion object {
         // Fallback used when location permission isn't granted or the fetch fails:
