@@ -28,8 +28,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.example.shalatku.ui.theme.UiiBlue
+import kotlin.math.cos
+import kotlin.math.sin
 import com.example.shalatku.ui.theme.ShalatkuTheme
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.foundation.layout.fillMaxWidth
 
 /**
  * @author      masjohncook
@@ -59,12 +69,12 @@ fun QiblaScreen(direction: Double?, modifier: Modifier = Modifier) {
             if (direction != null) "${direction.roundToInt()}\u00B0 from true North" else "Loading direction...",
             style = MaterialTheme.typography.bodyLarge
         )
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             CompassFace(qiblaDirection = direction ?: 0.0, deviceHeading = heading)
         }
         Text(
             "Hold the phone flat. The arrow points toward the Qibla once the compass " +
-                "sensor has a reading.",
+                    "sensor has a reading.",
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -87,6 +97,9 @@ fun QiblaScreen(direction: Double?, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun CompassFace(qiblaDirection: Double, deviceHeading: Float, modifier: Modifier = Modifier) {
+    val textMeasurer = rememberTextMeasurer()
+    val labelColor = MaterialTheme.colorScheme.onSurface
+
     Box(modifier.size(260.dp), contentAlignment = Alignment.Center) {
         // Rotating the whole face by -heading is the one piece of math described in
         // QiblaScreen's doc comment above; everything drawn inside is at a fixed angle.
@@ -99,11 +112,34 @@ private fun CompassFace(qiblaDirection: Double, deviceHeading: Float, modifier: 
             // Hint: a TextMeasurer (rememberTextMeasurer() above the Canvas, then
             // drawText(textLayoutResult, topLeft)) and the angles 0/90/180/270
             // degrees (remember to offset by -90 so 0 degrees points up, not right).
+            fun point(angle: Double, distance: Float): Offset {
+                val rad = Math.toRadians(angle - 90.0)
+                return Offset(
+                    center.x + distance * cos(rad).toFloat(),
+                    center.y + distance * sin(rad).toFloat()
+                )
+            }
+
+            val style = TextStyle(color = labelColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            listOf("N" to 0.0, "E" to 90.0, "S" to 180.0, "W" to 270.0).forEach { (label, angle) ->
+                val text = textMeasurer.measure(label, style)
+                val pos = point(angle, radius - 20.dp.toPx())
+                rotate(deviceHeading, pivot = pos) {
+                    drawText(text, topLeft = Offset(pos.x - text.size.width / 2f, pos.y - text.size.height / 2f))
+                }
+            }
 
             // TODO(Exam Task 2): draw the Qibla arrow from `center` to a point at
             // angle `qiblaDirection` on this circle, using drawLine + drawCircle for
             // the arrowhead. Use UiiBlue (import com.example.shalatku.ui.theme.UiiBlue)
             // for the arrow color, not red.
+
+            val width = 6.dp.toPx()
+            val tip = point(qiblaDirection, radius - 36.dp.toPx())
+            drawLine(UiiBlue, center, tip, width)
+            drawLine(UiiBlue, tip, point(qiblaDirection - 12, radius - 56.dp.toPx()), width)
+            drawLine(UiiBlue, tip, point(qiblaDirection + 12, radius - 56.dp.toPx()), width)
+            drawCircle(UiiBlue, radius = 6.dp.toPx(), center = center)
         }
     }
 }
