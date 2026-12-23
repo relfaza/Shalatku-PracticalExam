@@ -140,12 +140,7 @@ private fun PrayerList(
         if (errorMessage != null) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text("Couldn't load the real schedule: $errorMessage", color = MaterialTheme.colorScheme.error)
-                    Text(
-                        "Showing a sample schedule instead.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = onRetry, modifier = Modifier.padding(top = 4.dp)) {
                         Text("Retry")
                     }
